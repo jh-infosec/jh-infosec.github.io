@@ -315,6 +315,9 @@ body.tmode .bot-btn, body.tmode .bot { display: none; }
 .granted span { font: 700 clamp(22px, 4vw, 44px)/1.2 var(--f-mono); color: var(--white); text-shadow: 0 0 22px var(--blue), 0 0 4px #fff; letter-spacing: .08em; border: 1px solid var(--blue); padding: 14px 26px; background: rgba(4,8,15,.9); text-align: center; }
 @keyframes gr { 0% { opacity: 0; } 15%, 75% { opacity: 1; } 100% { opacity: 0; } }
 
+
+.card .links { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 14px; font: 500 13px/1 var(--f-mono); letter-spacing: .04em; }
+.card .links a:hover { text-decoration: underline; }
 </style>
 
 <header class="nav">
@@ -399,46 +402,52 @@ body.tmode .bot-btn, body.tmode .bot { display: none; }
       </div>
       <div class="proj">
         <article class="card main spot sweep rv">
-          <div class="meta"><span class="badge">Main project</span><span class="ver">v0.2</span></div>
+          <div class="meta"><span class="badge">Main project</span><span class="ver">v0.32</span></div>
           <h3>Shadowfax</h3>
           <p>A security operations platform that treats AI agents as first-class identities. It gives you visibility, investigation and explainability over what agents actually do, with a rule-based detection engine, policy management, risk scoring and a live dashboard polling alerts every few seconds.</p>
           <p class="phil">Detection stays deterministic and policy-driven. LLMs explain, correlate and summarise; they never act as the security boundary.</p>
-          <div class="stack"><span>Python</span><span>FastAPI</span><span>SQLite</span><span>React</span><span>Vite</span></div>
-        </article>
+          <div class="stack"><span>Python</span><span>FastAPI</span><span>SQLite</span><span>PostgreSQL</span><span>React</span><span>Vite</span></div>
+        <div class="links"><a href="https://github.com/jh-infosec/Shadowfax" target="_blank" rel="noopener">Code ↗</a></div>
+    </article>
         <div class="col">
           <article class="card spot sweep rv">
-            <div class="meta"><span class="badge">Malware analysis</span><span class="ver">v0.1.2</span></div>
+            <div class="meta"><span class="badge">Malware analysis</span><span class="ver">v0.5.20</span></div>
             <h3>maltriage</h3>
-            <p>Static triage for suspicious files: hashes, magic-byte format ID, streaming entropy and severity-ranked JSON findings. Reads each sample once with flat memory; 75 tests.</p>
-            <div class="stack"><span>Python</span><span>pytest</span><span>ssdeep</span></div>
-          </article>
+            <p>Static triage for suspicious files: hashes, format ID, entropy, PE and ELF structure, YARA, strings and IOCs, archive recursion, and severity-ranked JSON findings mapped to ATT&amp;CK. Reads each sample once with flat memory; 724 tests.</p>
+            <div class="stack"><span>Python</span><span>pytest</span><span>YARA</span><span>ssdeep</span></div>
+          <div class="links"><a href="https://github.com/jh-infosec/Maltriage" target="_blank" rel="noopener">Code ↗</a></div>
+    </article>
           <article class="card spot sweep rv">
-            <div class="meta"><span class="badge">Red + blue</span><span class="ver">v0.3.0</span></div>
-            <h3>claude-recon-agent</h3>
-            <p>An AI-driven study agent: recon loops on one side, log hunting on the other, both mapped to MITRE ATT&amp;CK. A fail-closed scope check gates every network call.</p>
+            <div class="meta"><span class="badge">Red + blue + purple</span><span class="ver">v1.2.1</span></div>
+      <h3>AI-Recon-Agent</h3>
+      <p>Three AI agents for a home lab: one runs recon, one hunts through the target's logs afterwards, and one compares the two to show what a defender would and wouldn't have seen. Allowlist-only, no exploitation. Tested on two live lab runs.</p>
             <div class="stack"><span>Python</span><span>Claude API</span><span>ATT&amp;CK</span><span>CI</span></div>
-          </article>
+          <div class="links"><a href="https://github.com/jh-infosec/AI-Recon-Agent" target="_blank" rel="noopener">Code ↗</a> <a href="ai-recon-agent.html">Read the write-up</a></div>
+    </article>
         </div>
       </div>
       <div class="proj-grid">
         <article class="card spot sweep rv">
-          <div class="meta"><span class="badge">Kali tooling</span><span class="ver">v0.5.3</span></div>
+          <div class="meta"><span class="badge">Kali tooling</span><span class="ver">v0.5.9</span></div>
           <h3>ShadowClip</h3>
           <p>Clipboard manager for Kali with pinning, live search and a secret filter that keeps credentials out of history, which lives in tmpfs and never touches disk.</p>
-          <div class="stack"><span>Bash</span><span>GTK3</span><span>systemd</span></div>
-        </article>
+          <div class="stack"><span>Bash</span><span>Python</span><span>GTK3</span><span>systemd</span></div>
+        <div class="links"><a href="https://github.com/jh-infosec/ShadowClip" target="_blank" rel="noopener">Code ↗</a></div>
+    </article>
         <article class="card spot sweep rv">
-          <div class="meta"><span class="badge">Windows tooling</span><span class="ver">wip</span></div>
+          <div class="meta"><span class="badge">Pentest tooling</span><span class="ver">v0.10.1</span></div>
           <h3>ShadowSnip</h3>
-          <p>A Snipping Tool style capture app that copies a compressed image the moment a snip ends. Lab mode files every snip into a named folder for writeups.</p>
-          <div class="stack"><span>Python</span><span>Windows</span></div>
-        </article>
+          <p>Snipping tool for pentest evidence on Windows and Linux. Each snip goes to the clipboard compressed and gets filed into a lab.md report as you work, so the writeup builds itself.</p>
+          <div class="stack"><span>Python</span><span>Windows</span><span>Linux</span></div>
+        <div class="links"><a href="https://github.com/jh-infosec/ShadowSnip" target="_blank" rel="noopener">Code ↗</a></div>
+    </article>
         <article class="card spot sweep rv">
           <div class="meta"><span class="badge">Writeups</span><span class="ver">HTB</span></div>
           <h3>Box writeups</h3>
           <p>Scope note, attack chain diagram, enumeration, each stage with commands and output, and the mistakes I made on the way, kept in so I can learn from them.</p>
           <div class="stack"><span>Linux</span><span>Web</span><span>PrivEsc</span></div>
-        </article>
+        <div class="links"><a href="https://github.com/jh-infosec/HTB-Writeups" target="_blank" rel="noopener">Code ↗</a></div>
+    </article>
       </div>
     </div>
   </section>
@@ -473,7 +482,7 @@ body.tmode .bot-btn, body.tmode .bot { display: none; }
         <div class="st done"><div class="when">Sep 2026</div><div><h3>CJCA exam lab: 10/10 flags</h3><p>Grey-box pentest of a five-host lab, every flag captured and written up in a full report.</p></div></div>
         <div class="st done"><div class="when">Oct 2026</div><div><h3>CJCA certified</h3><p>Passed both phases, including SIEM alert validation, with a clear evidence method for every alert.</p></div></div>
         <div class="st now"><div class="when">Now</div><div><h3>MSc Cybersecurity with AI</h3><p>Starting the master's at the University of Lancashire alongside daily Python practice.</p></div></div>
-        <div class="st"><div class="when">Next</div><div><h3>HTB CPTS, then OSCP+</h3><p>Web and Active Directory work at the next level, alongside maltriage v0.2 with PE parsing written by me from scratch.</p></div></div>
+        <div class="st"><div class="when">Next</div><div><h3>HTB CPTS, then OSCP+</h3><p>Web and Active Directory work at the next level, alongside maltriage, which now parses PE and ELF files itself.</p></div></div>
         <div class="st"><div class="when">Goal</div><div><h3>Senior pentester or AI security engineer</h3><p>Offensive testing of systems, including the AI agents that are starting to run them.</p></div></div>
       </div>
     </div>
@@ -692,7 +701,7 @@ $("#copyMail").addEventListener("click", function () {
   var Q = [
     ["Who is JH?", "JHinfosec is a Hack The Box CJCA certified cybersecurity student, starting an MSc in Cybersecurity with AI at the University of Lancashire.", "#top"],
     ["Certifications", "HTB CJCA, passed in October 2026, with all 10 flags in the exam lab and the SIEM validation phase cleared.", "#journey"],
-    ["Projects", "Shadowfax (AI agent security ops), maltriage (static malware triage), claude-recon-agent, ShadowClip and ShadowSnip.", "#projects"],
+    ["Projects", "Shadowfax (AI agent security ops), maltriage (static malware triage), AI-Recon-Agent, ShadowClip and ShadowSnip.", "#projects"],
     ["Career goal", "Senior pentester or senior AI security engineer.", "#journey"],
     ["Open to work?", "Yes: internships and junior roles in pentesting, SOC or AI security, remote or on-site.", "#contact"],
     ["Try terminal mode", "Hit the TERMINAL button in the top bar, then type <b>help</b>. You can navigate the whole page with <b>cd</b>.", "#top"]
@@ -758,7 +767,7 @@ $("#copyMail").addEventListener("click", function () {
       case "cd": cd(arg); break;
       case "whoami": lines(["jhinfosec", "<span class='dim'>role    :</span> cybersecurity student · toolsmith", "<span class='dim'>cert    :</span> HTB CJCA (Oct 2026)", "<span class='dim'>study   :</span> MSc Cybersecurity with AI, U. of Lancashire", "<span class='dim'>htb     :</span> JHinfosec", "<span class='dim'>goal    :</span> senior pentester / AI security engineer"]); break;
       case "certs": lines(["<span class='g'>[✓]</span> HTB CJCA            Hack The Box       Oct 2026", "<span class='y'>[→]</span> MSc Cyber + AI      U. of Lancashire   in progress", "<span class='y'>[→]</span> HTB CPTS            next", "<span class='y'>[→]</span> OSCP+               after that"]); break;
-      case "projects": lines(["shadowfax           v0.2     AI agent security ops platform", "maltriage           v0.1.2   static malware triage", "claude-recon-agent  v0.3.0   AI red/blue study agent", "shadowclip          v0.5.3   Kali clipboard manager", "shadowsnip          wip      Windows snipping tool", "<span class='dim'>cd projects to see them</span>"]); break;
+      case "projects": lines(["shadowfax           v0.32    AI agent security ops platform", "maltriage           v0.5.20  static malware triage", "ai-recon-agent      v1.2.1   AI red/blue/purple agent", "shadowclip          v0.5.9   Kali clipboard manager", "shadowsnip          v0.10.1  pentest evidence snipping tool", "<span class='dim'>cd projects to see them</span>"]); break;
       case "skills": lines(["recon      ████░", "web        ███░░", "privesc    ███░░", "siem       ███░░", "malware    ██░░░", "ai sec     ██░░░", "python     ███░░", "reporting  ████░"]); break;
       case "contact": lines(["email     " + esc($("#mailAddr").textContent), "github    github.com/jh-infosec", "htb       JHinfosec", "<span class='dim'>cd contact for more</span>"]); break;
       case "history": w(hist.map(function (h, i) { return String(i + 1).padStart(3) + "  " + esc(h); }).join("\n")); break;
