@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Recon Agent | JHinfosec</title>
+<meta name="description" content="Write-up: an AI recon, log hunting and purple-team tool tested in a home lab.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap">
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #04080f; --surface: #07101e; --surface-2: #0b182c;
+  --line: rgba(77,141,255,.16); --line-strong: rgba(77,141,255,.42);
+  --blue: #4d8dff; --blue-hi: #9cc2ff; --white: #eef4ff; --text: #d5e1f4;
+  --muted: #7d90b0; --ok: #5be3a0;
+  --f-display: "Chakra Petch", "Segoe UI", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 400 17px/1.7 var(--f-body); }
+body::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background: repeating-linear-gradient(0deg, rgba(77,141,255,.035) 0 1px, transparent 1px 4px),
+              radial-gradient(900px 500px at 80% -10%, rgba(77,141,255,.16), transparent 60%); }
+a { color: var(--blue-hi); }
+main { position: relative; z-index: 1; max-width: 760px; margin: 0 auto; padding: 40px 20px 80px; }
+.back { font: 500 13px/1 var(--f-mono); text-decoration: none; letter-spacing: .06em; }
+.eyebrow { margin-top: 36px; font: 500 12px/1 var(--f-mono); letter-spacing: .18em; text-transform: uppercase; color: var(--blue); }
+h1, h2 { font-family: var(--f-display); color: var(--white); letter-spacing: .01em; }
+h1 { font-size: clamp(32px, 6vw, 46px); margin: 10px 0 8px; line-height: 1.15; }
+h2 { font-size: 24px; margin: 44px 0 10px; }
+.meta { font: 400 14px/1.6 var(--f-mono); color: var(--muted); }
+p { margin: 0 0 16px; }
+ul { padding-left: 22px; margin: 0 0 16px; }
+li { margin-bottom: 6px; }
+code { font: 400 .88em var(--f-mono); color: var(--blue-hi); background: var(--surface-2); padding: 1px 5px; border-radius: 3px; }
+.tbl { overflow-x: auto; margin: 8px 0 20px; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; background: var(--surface); }
+th, td { text-align: left; padding: 10px 14px; border: 1px solid var(--line); }
+th { font: 500 13px/1.4 var(--f-mono); color: var(--blue-hi); background: var(--surface-2); }
+td:last-child { color: var(--ok); }
+footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line); font: 400 13px/1.6 var(--f-mono); color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="./#projects">&lt; back to projects</a>
+
+<p class="eyebrow">Write-up</p>
+<h1>AI Recon Agent</h1>
+<p class="meta">Python, Anthropic API, nmap, gobuster, ffuf, WhatWeb · <a href="https://github.com/jh-infosec/AI-Recon-Agent">GitHub repo</a></p>
+
+<p>I wanted to understand how tools like NodeZero and Pentera work under the hood, where a model decides which security tool to run next. So I built a small version of it for my home lab. It ended up being three agents:</p>
+<ul>
+<li><strong>recon</strong> runs nmap, web fingerprinting, directory brute forcing, DNS/SMB/LDAP enumeration, and decides what to do next based on what it finds</li>
+<li><strong>hunt</strong> reads the target's logs afterwards and works out what happened</li>
+<li><strong>purple</strong> compares the two: for each thing the attacker did, did it show up in the logs or not?</li>
+</ul>
+<p>Findings get pushed into Shadowfax, another project of mine, through a shared JSON format.</p>
+<p>It only runs against hosts I've added to an allowlist by hand, and it doesn't do any exploitation. Recon and enumeration only.</p>
+
+<h2>The lab</h2>
+<p>Kali attacking a second Linux VM, both in VMware.</p>
+<p>First run was SSH only. The hunt picked up both nmap scans as two bursts of 8 connections a couple of minutes apart, and worked out it was fingerprinting rather than a brute force since no password was ever tried. Purple matched the scans to the log lines and flagged the searchsploit lookup as the one step no log could see, which makes sense since it never touches the target.</p>
+<p>For the second run I added Apache, a robots.txt pointing at a /backup/ folder, an empty /admin/ directory, and iptables logging. Recon followed robots.txt, found /admin/ by itself, generated a wordlist based on the target, and worked out that both folders were basically empty. The hunt went through ~17k log lines and rebuilt the whole sequence.</p>
+
+<h2>Where it went wrong</h2>
+<p>Purple's first report on the second run said there were 6 blind spots. I went through the logs by hand and only 1 was real. Two were ffuf calls that were rejected before they ever ran, and the other three had matching log lines right there in what the model was given. It just missed them.</p>
+<p>My first guess was that those lines were getting cut off before reaching the model. I checked against the actual data before changing anything, and that wasn't it. They were there.</p>
+<p>So instead of tweaking the prompt, I added a check in code. Each step now goes to the model along with the log lines that match it (user agent, path), and if it says a step wasn't seen when there are matching lines, the answer gets sent back once. Running the original answer through the check flags exactly the three steps it got wrong.</p>
+<p>Going through the results properly also turned up a couple of recon bugs (subfolder scans saved under the wrong path, and ~100 default Apache 403s being reported as findings) and some hunt findings that never made it to Shadowfax because their evidence was a summary instead of an actual log line.</p>
+<p>On the same logs afterwards:</p>
+<div class="tbl"><table>
+<tr><th></th><th>Before</th><th>After</th></tr>
+<tr><td>Steps seen</td><td>9 of 15</td><td>11 of 13 (+2 that never ran)</td></tr>
+<tr><td>Blind spots</td><td>6</td><td>2 (both real)</td></tr>
+<tr><td>Findings into Shadowfax</td><td>3 of 5</td><td>6 of 6</td></tr>
+<tr><td>Purple run cost</td><td>$0.41</td><td>$0.24</td></tr>
+</table></div>
+
+<h2>Things I learned</h2>
+<p>The model can have the right evidence in front of it and still miss it. Checking its answer in code worked better than trying to write a better prompt.</p>
+<p>My first theory about the bug sounded right and was wrong. Testing it against the real data first saved me from fixing the wrong thing.</p>
+<p>Also, from the defender's side you see a lot less than you'd think. On the SSH-only box, a full 65k port scan barely showed up in the logs. Only the parts where nmap's scripts actually talked to SSH got logged. Without firewall logging most of it was invisible.</p>
+<p>The repo has 978 tests, and both lab runs are saved as test fixtures so any change gets checked against real data.</p>
+
+<footer><a href="./">jh-infosec.github.io</a> · <a href="https://github.com/jh-infosec">github.com/jh-infosec</a></footer>
+</main>
+</body>
+</html>
