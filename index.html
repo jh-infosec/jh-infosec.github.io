@@ -483,9 +483,9 @@ body::before{background:
           <div class="links"><a href="https://github.com/jh-infosec/Maltriage" target="_blank" rel="noopener">Code ↗</a></div>
     </article>
           <article class="card spot sweep rv">
-            <div class="meta"><span class="badge">Red + blue + purple</span><span class="ver">v1.2.1</span></div>
+            <div class="meta"><span class="badge">Red + blue + purple</span><span class="ver">v1.10</span></div>
       <h3>AI-Recon-Agent</h3>
-      <p>Three AI agents for a home lab: one runs recon, one hunts through the target's logs afterwards, and one compares the two to show what a defender would and wouldn't have seen. Allowlist-only, no exploitation. Tested on two live lab runs.</p>
+      <p>Three AI agents for a home lab: one runs recon, one hunts through the target's logs afterwards, and one compares the two to show what a defender would and wouldn't have seen. Allowlist-only, no exploitation. Tested in my own lab and on three TryHackMe boxes.</p>
             <div class="stack"><span>Python</span><span>Claude API</span><span>ATT&amp;CK</span><span>CI</span></div>
           <div class="links"><a href="https://github.com/jh-infosec/AI-Recon-Agent" target="_blank" rel="noopener">Code ↗</a> <a href="ai-recon-agent.html">Read the write-up</a></div>
     </article>
@@ -832,7 +832,7 @@ $("#copyMail").addEventListener("click", function () {
       case "cd": cd(arg); break;
       case "whoami": lines(["jhinfosec", "<span class='dim'>role    :</span> cybersecurity student · toolsmith", "<span class='dim'>cert    :</span> HTB CJCA (Oct 2026)", "<span class='dim'>study   :</span> MSc Cybersecurity with AI, U. of Lancashire", "<span class='dim'>htb     :</span> JHinfosec", "<span class='dim'>goal    :</span> senior pentester / AI security engineer"]); break;
       case "certs": lines(["<span class='g'>[✓]</span> HTB CJCA            Hack The Box       Oct 2026", "<span class='y'>[→]</span> MSc Cyber + AI      U. of Lancashire   in progress", "<span class='y'>[→]</span> HTB CPTS            next", "<span class='y'>[→]</span> OSCP+               after that"]); break;
-      case "projects": lines(["shadowfax           v0.32    AI agent security ops platform", "maltriage           v0.5.20  static malware triage", "ai-recon-agent      v1.2.1   AI red/blue/purple agent", "shadowclip          v0.5.9   Kali clipboard manager", "shadowsnip          v0.10.1  pentest evidence snipping tool", "<span class='dim'>cd projects to see them</span>"]); break;
+      case "projects": lines(["shadowfax           v0.32    AI agent security ops platform", "maltriage           v0.5.20  static malware triage", "ai-recon-agent      v1.10    AI red/blue/purple agent", "shadowclip          v0.5.9   Kali clipboard manager", "shadowsnip          v0.10.1  pentest evidence snipping tool", "<span class='dim'>cd projects to see them</span>"]); break;
       case "skills": lines(["recon      ████░", "web        ███░░", "privesc    ███░░", "siem       ███░░", "malware    ██░░░", "ai sec     ██░░░", "python     ███░░", "reporting  ████░"]); break;
       case "contact": lines(["email     " + esc($("#mailAddr").textContent), "github    github.com/jh-infosec", "htb       JHinfosec", "<span class='dim'>cd contact for more</span>"]); break;
       case "history": w(hist.map(function (h, i) { return String(i + 1).padStart(3) + "  " + esc(h); }).join("\n")); break;

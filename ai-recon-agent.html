@@ -4,89 +4,332 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AI Recon Agent | JHinfosec</title>
-<meta name="description" content="Write-up: an AI recon, log hunting and purple-team tool tested in a home lab.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap">
+<meta name="description" content="An AI tool that scans a lab box, hunts through the logs it left behind, and shows what the defender would have missed. What it does, and what broke.">
+<meta property="og:title" content="AI Recon Agent">
+<meta property="og:description" content="It scans a lab box, hunts through the logs left behind, and shows what the defender would have missed.">
+<meta property="og:image" content="https://jh-infosec.github.io/recon/hero.webp">
+<meta name="theme-color" content="#07050d">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d0a18'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23b58cff' stroke-width='3' stroke-dasharray='42 6 4 4.5'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preload" href="recon/sora-700.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-:root {
-  color-scheme: dark;
-  --bg: #04080f; --surface: #07101e; --surface-2: #0b182c;
-  --line: rgba(77,141,255,.16); --line-strong: rgba(77,141,255,.42);
-  --blue: #4d8dff; --blue-hi: #9cc2ff; --white: #eef4ff; --text: #d5e1f4;
-  --muted: #7d90b0; --ok: #5be3a0;
-  --f-display: "Chakra Petch", "Segoe UI", system-ui, sans-serif;
-  --f-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
-  --f-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+@font-face{font-family:Sora;font-weight:400;font-display:swap;src:url(recon/sora-400.woff2) format("woff2")}
+@font-face{font-family:Sora;font-weight:600;font-display:swap;src:url(recon/sora-600.woff2) format("woff2")}
+@font-face{font-family:Sora;font-weight:700;font-display:swap;src:url(recon/sora-700.woff2) format("woff2")}
+@font-face{font-family:JBM;font-weight:400;font-display:swap;src:url(recon/mono-400.woff2) format("woff2")}
+/* Red is the attacker, blue the defender, violet both, amber means nobody looked. */
+:root{color-scheme:dark;--bg:#07050d;--s1:#0d0a18;--s2:#141024;--line:#2b2247;--line2:#4b3a7a;--text:#d9d3e8;--dim:#a199ba;--white:#f6f2ff;
+--red:#ff6f7d;--blue:#62a8ff;--vio:#b58cff;--amb:#ffb648;--so:Sora,"Segoe UI",system-ui,sans-serif;--mo:JBM,ui-monospace,"Cascadia Code",Consolas,monospace;--pad:clamp(20px,5vw,64px)}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font:400 17px/1.7 var(--so);overflow-x:hidden}
+a{color:var(--vio);text-underline-offset:3px;text-decoration-thickness:1px}a:hover{color:var(--white)}
+:focus-visible{outline:2px solid var(--vio);outline-offset:3px;border-radius:3px}
+h1,h2,h3{color:var(--white);text-wrap:balance;margin:0}
+h2{font:700 clamp(27px,3.6vw,38px)/1.18 var(--so);letter-spacing:-.02em}
+h3{font:600 21px/1.35 var(--so);letter-spacing:-.01em}
+p{margin:0 0 18px;text-wrap:pretty}
+code{font:400 .87em/1.6 var(--mo)}
+.w{max-width:1160px;margin:0 auto;padding-inline:var(--pad)}
+.t{max-width:680px}
+
+/* hero */
+.hero{position:relative;min-height:min(820px,94svh);display:flex;flex-direction:column;overflow:hidden;isolation:isolate}
+.art{position:absolute;inset:0;z-index:-1;-webkit-mask:linear-gradient(#000 72%,transparent);mask:linear-gradient(#000 72%,transparent)}
+.art video,.art img{width:100%;height:100%;object-fit:cover;object-position:62% 50%;display:block}
+.art::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(7,5,13,.82),rgba(7,5,13,.45) 38%,transparent 58%)}
+nav{display:flex;justify-content:space-between;gap:20px;padding:22px var(--pad);font:400 14px/1.4 var(--mo)}
+nav a{color:var(--text);text-decoration:none;padding:6px 0}nav a:hover{color:var(--white);text-decoration:underline}
+.hc{margin:auto 0;padding:36px var(--pad) 90px;width:100%;max-width:1420px;margin-inline:auto}
+.roles{font:400 14px/1 var(--mo);letter-spacing:.24em;display:flex;gap:.8em;margin:0 0 20px}
+.r1{color:var(--red)}.r2{color:var(--blue)}.r3{color:var(--vio)}
+h1{font:700 clamp(44px,7.4vw,96px)/1.04 var(--so);letter-spacing:-.035em;max-width:9.2ch;text-shadow:-2px 0 rgba(60,134,255,.85),2px 0 rgba(255,63,94,.85),0 0 46px rgba(143,85,255,.7)}
+h1 b{color:#c9a8ff;font-weight:700}
+.lead{font-size:clamp(17px,1.5vw,20px);line-height:1.6;color:#ece7f8;max-width:26em;margin:26px 0 30px}
+.btns{display:flex;flex-wrap:wrap;gap:12px}
+.btn{font:600 16px/1 var(--so);padding:16px 22px;border-radius:6px;text-decoration:none;color:var(--white);background:rgba(20,14,38,.8);border:1px solid var(--line2);transition:border-color .2s,background .2s}
+.btn:hover{border-color:var(--vio);background:#231a40}
+.btn.go{background:#6d3df0;border-color:#8d66ff}.btn.go:hover{background:#7d50fb}
+.pause{position:absolute;right:var(--pad);bottom:26px;font:400 13px/1 var(--mo);color:var(--text);background:rgba(13,10,24,.8);border:1px solid var(--line);border-radius:5px;padding:12px 14px;cursor:pointer}
+.pause:hover{border-color:var(--vio)}
+
+section{padding-block:clamp(52px,7vw,92px)}
+section h2+*{margin-top:20px}
+.trio{display:grid;grid-template-columns:repeat(3,1fr);margin:44px 0 40px;border-block:1px solid var(--line)}
+.trio div{padding:26px 28px 26px 0}.trio div+div{padding-left:28px;border-left:1px solid var(--line)}
+.trio h3{margin-bottom:8px}.trio p{margin:0;font-size:16px;line-height:1.62}
+
+/* the run */
+.run{background:linear-gradient(#0c0917,#0a0713);border-block:1px solid var(--line)}
+.strip{display:grid;grid-template-columns:repeat(13,1fr);margin-top:36px!important}
+.strip button{position:relative;appearance:none;background:none;border:0;border-bottom:2px solid transparent;color:var(--dim);cursor:pointer;padding:14px 4px 18px;display:grid;justify-items:center;gap:20px;min-width:0;font:400 12.5px/1 var(--mo);transition:background .2s}
+.strip button::before{content:"";position:absolute;left:50%;top:38px;bottom:26px;width:1px;background:var(--line);z-index:0}
+.strip button>*{position:relative;z-index:1}
+.strip button:hover{background:rgba(181,140,255,.07)}
+.strip [aria-selected=true]{background:rgba(181,140,255,.13);border-color:var(--vio);color:var(--white)}
+.strip .blind[aria-selected=true]{background:rgba(255,182,72,.09);border-color:var(--amb)}
+.a{width:min(48px,82%);height:26px;border:1px solid var(--red);border-radius:4px;background:#2a1624;display:grid;place-items:center}
+.a::after{content:"";width:7px;height:7px;border:solid var(--red);border-width:1.8px 1.8px 0 0;transform:rotate(45deg) translate(-1px,1px)}
+.l{width:min(44px,76%);height:26px;display:grid;align-content:center;gap:4px;background:#0b0815}
+.l i{height:2.6px;border-radius:2px;background:var(--blue)}.l i:nth-child(2){width:72%;opacity:.65}.l i:nth-child(3){width:88%;opacity:.8}
+.blind .l{border:1px dashed #3c4a6b;border-radius:4px}.blind .l i{display:none}
+.d{width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 0 20px 7px rgba(181,140,255,.65);margin:8px}
+.blind .d{width:22px;height:22px;margin:5px;background:#0b0815;border:2.5px dashed var(--amb);box-shadow:none}
+.pw{border:1px solid var(--line);border-radius:8px;background:var(--s1);margin-top:14px;display:grid}
+.pn{grid-area:1/1;padding:26px 28px;min-width:0}.pn.off{visibility:hidden}
+dl{margin:0;display:grid;gap:18px}dl>div{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px 24px;align-items:baseline}
+dt{font:600 16px/1.5 var(--so)}dd{margin:0}.r dt{color:var(--red)}.b dt{color:var(--blue)}.p dt{color:var(--vio)}.m dt{color:var(--amb)}
+dd code{color:#eae4fb;overflow-wrap:anywhere}dd .none{color:var(--dim)}
+.step{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-top:20px;font:400 14px/1.4 var(--mo);color:var(--dim)}
+.step button{font:600 15px/1 var(--so);color:var(--white);background:var(--s2);border:1px solid var(--line2);border-radius:6px;padding:14px 18px;cursor:pointer}.step button:hover{border-color:var(--vio)}
+.step button:disabled{opacity:.4;cursor:default}.step span:last-child{display:flex;gap:10px}
+
+.split{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(32px,6vw,80px);align-items:start}
+.tbl{overflow-x:auto;margin:30px 0 0}@media(min-width:901px){.side{margin-top:58px}}
+table{border-collapse:collapse;width:100%;font-size:16px;line-height:1.5}
+th,td{text-align:left;padding:15px 18px 15px 0;border-bottom:1px solid var(--line);vertical-align:top}
+thead th{font:400 14px/1.4 var(--so);color:var(--dim);border-color:var(--line2)}tbody th{font-weight:600;color:var(--white)}
+.n{font-variant-numeric:tabular-nums}td .n{display:block;font-size:15px;margin-top:8px}
+.good{color:var(--white);font-weight:600}
+.pips{display:flex;gap:5px;padding-top:6px}.pips i{width:11px;height:11px;border-radius:50%;background:#efe8ff;box-shadow:0 0 9px rgba(181,140,255,.75)}.pips .x{background:none;border:2px dashed var(--amb);box-shadow:none}
+.box{display:grid;grid-template-columns:minmax(0,680px) minmax(270px,1fr);gap:clamp(28px,6vw,80px);padding:38px 0;border-top:1px solid var(--line);align-items:center}
+.box h3{margin-bottom:14px}.box p:last-child{margin:0}.box p.cap{margin-top:14px}
+.ports{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:9px}.ports li{font:400 14px/1 var(--mo);padding:11px 12px;border:1px solid var(--line2);border-radius:5px;background:var(--s2)}
+.ports b{font-weight:400;color:var(--white);margin-right:8px}.ports .x{border:1px dashed #a97526;color:var(--amb);background:none}.ports .x b{color:var(--amb)}
+p.cap,.cap{font-size:15px;line-height:1.55;color:var(--dim);margin:14px 0 0}
+.big{white-space:nowrap;margin:0;font:700 clamp(30px,2.45vw,35px)/1.1 var(--so);letter-spacing:-.03em;color:var(--white)}.big span{color:var(--amb)}
+figure{margin:0}.demo{max-width:926px;margin-top:36px}figure video,figure img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:8px;background:var(--s1)}
+.shots{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:36px}.shots .full{grid-column:1/-1}
+.learn{display:grid;grid-template-columns:1fr 1fr;gap:36px clamp(32px,6vw,80px)}section h2+.learn{margin-top:30px}
+.learn p{margin:0}.learn strong{display:block;color:var(--white);font-weight:600;font-size:20px;line-height:1.4;margin-bottom:6px}
+.cmd{position:relative;margin:26px 0}pre{margin:0;padding:22px 24px;background:var(--s1);border:1px solid var(--line);border-radius:8px;overflow-x:auto;font:400 15px/1.8 var(--mo);color:#eae4fb}
+.cmd button{position:absolute;right:12px;top:12px;font:600 14px/1 var(--so);color:var(--white);background:var(--s2);border:1px solid var(--line2);border-radius:5px;padding:11px 14px;cursor:pointer}.cmd button:hover{border-color:var(--vio)}
+footer{border-top:1px solid var(--line);padding-block:30px;font:400 14px/1.6 var(--mo);color:var(--dim)}footer .w{display:flex;flex-wrap:wrap;gap:10px 28px}footer a{color:var(--text)}
+
+@media(max-width:900px){
+.split,.box,.learn{grid-template-columns:minmax(0,1fr)}
+.trio{grid-template-columns:1fr}.trio div,.trio div+div{padding:22px 0;border-left:0}.trio div+div{border-top:1px solid var(--line)}
+.strip{display:flex;overflow-x:auto;margin-inline:calc(var(--pad)*-1);padding-inline:var(--pad);scrollbar-width:thin;scrollbar-color:var(--line2) transparent}.strip button{flex:0 0 82px}
 }
-* { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--text); font: 400 17px/1.7 var(--f-body); }
-body::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
-  background: repeating-linear-gradient(0deg, rgba(77,141,255,.035) 0 1px, transparent 1px 4px),
-              radial-gradient(900px 500px at 80% -10%, rgba(77,141,255,.16), transparent 60%); }
-a { color: var(--blue-hi); }
-main { position: relative; z-index: 1; max-width: 760px; margin: 0 auto; padding: 40px 20px 80px; }
-.back { font: 500 13px/1 var(--f-mono); text-decoration: none; letter-spacing: .06em; }
-.eyebrow { margin-top: 36px; font: 500 12px/1 var(--f-mono); letter-spacing: .18em; text-transform: uppercase; color: var(--blue); }
-h1, h2 { font-family: var(--f-display); color: var(--white); letter-spacing: .01em; }
-h1 { font-size: clamp(32px, 6vw, 46px); margin: 10px 0 8px; line-height: 1.15; }
-h2 { font-size: 24px; margin: 44px 0 10px; }
-.meta { font: 400 14px/1.6 var(--f-mono); color: var(--muted); }
-p { margin: 0 0 16px; }
-ul { padding-left: 22px; margin: 0 0 16px; }
-li { margin-bottom: 6px; }
-code { font: 400 .88em var(--f-mono); color: var(--blue-hi); background: var(--surface-2); padding: 1px 5px; border-radius: 3px; }
-.tbl { overflow-x: auto; margin: 8px 0 20px; }
-table { border-collapse: collapse; width: 100%; font-size: 15px; background: var(--surface); }
-th, td { text-align: left; padding: 10px 14px; border: 1px solid var(--line); }
-th { font: 500 13px/1.4 var(--f-mono); color: var(--blue-hi); background: var(--surface-2); }
-td:last-child { color: var(--ok); }
-footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line); font: 400 13px/1.6 var(--f-mono); color: var(--muted); }
+@media(max-width:700px){
+.hero{min-height:0}.art{position:relative;order:1;height:86vw;margin-top:-8px;-webkit-mask:linear-gradient(transparent,#000 12%,#000 80%,transparent);mask:linear-gradient(transparent,#000 12%,#000 80%,transparent)}.art::after{display:none}
+.art video,.art img{object-position:71% 50%}
+.hc{order:2;padding-top:4px;padding-bottom:56px}.pause{top:calc(86vw + 26px);bottom:auto}
+dl>div{grid-template-columns:1fr;gap:4px}.pn{padding:20px}
+.shots{grid-template-columns:1fr}
+.cmd button{position:static;margin-top:10px}.pn.off{display:none}
+.boxes thead{display:none}.boxes tr{display:grid;grid-template-columns:1fr auto;gap:12px 16px;padding:18px 0;border-bottom:1px solid var(--line)}.boxes th,.boxes td{border:0;padding:0}.boxes td:nth-child(2),.boxes td:nth-child(3){grid-column:1/-1}.boxes td:nth-child(4){grid-area:1/2}.boxes td:nth-child(2)::before{content:"Before";color:var(--dim);font-size:14px}.boxes td:nth-child(3)::before{content:"Latest run";color:var(--dim);font-size:14px}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
 </style>
 </head>
 <body>
+<header class="hero">
+<nav><a href="./#projects">&lt; Back to projects</a><a href="https://github.com/jh-infosec/AI-Recon-Agent">GitHub</a></nav>
+<div class="art"><video id="scene" poster="recon/hero.webp" muted loop playsinline preload="none" aria-label="A globe of light turning above a steel dial engraved with port numbers. Four ports are marked white and three are dashed in amber"><source src="recon/hero.mp4" type="video/mp4"></video></div>
+<div class="hc">
+<p class="roles"><span class="r1">RECON</span><span>/</span><span class="r2">HUNT</span><span>/</span><span class="r3">PURPLE</span></p>
+<h1>AI Recon <b>Agent</b></h1>
+<p class="lead">It scans a box in my lab, hunts through the logs it left behind, and shows what the defender would have missed.</p>
+<div class="btns"><a class="btn go" href="#run">Step through a real run</a><a class="btn" href="#wrong">What went wrong</a></div>
+</div>
+<button class="pause" id="pause" type="button" hidden>Pause</button>
+</header>
+
 <main>
-<a class="back" href="./#projects">&lt; back to projects</a>
+<section><div class="w">
+<h2>Why I built it</h2>
+<div class="t">
+<p>I wanted to understand how tools like NodeZero and Pentera work under the hood, where software decides which security tool to run next. So I built a small version for my home lab, with Claude making those decisions. It ended up as three agents.</p>
+</div>
+<div class="trio">
+<div><h3 class="r1">Recon</h3><p>Runs nmap, web fingerprinting, folder brute forcing and DNS, SMB and LDAP checks. It picks the next step from what the last one found.</p></div>
+<div><h3 class="r2">Hunt</h3><p>Reads the target's logs afterwards and works out what happened, without being told.</p></div>
+<div><h3 class="r3">Purple</h3><p>Puts the two side by side. For each thing the attacker did, did it show up in the logs?</p></div>
+</div>
+<div class="t">
+<p>It only runs against machines I've typed into a list by hand, and it doesn't exploit anything. Findings can go to <a href="https://github.com/jh-infosec/Shadowfax">Shadowfax</a>, another project of mine.</p>
+</div>
+</div></section>
 
-<p class="eyebrow">Write-up</p>
-<h1>AI Recon Agent</h1>
-<p class="meta">Python, Anthropic API, nmap, gobuster, ffuf, WhatWeb · <a href="https://github.com/jh-infosec/AI-Recon-Agent">GitHub repo</a></p>
+<section class="run" id="run"><div class="w">
+<h2>One run, step by step</h2>
+<p class="t">This is a real run against my own web server, from October. Pick a step to see what it ran and the line it left in the logs. Eleven of the thirteen left one.</p>
+<div class="strip" role="tablist" aria-label="Steps of the run">
+<button role="tab" id="t1" aria-controls="p1" aria-selected="true" tabindex="0" class="seen" aria-label="Step 1, nmap, seen"><span class="tn">nmap</span><span class="a"></span><span class="l"><i></i><i></i><i></i></span><span class="d"></span></button>
+<button role="tab" id="t2" aria-controls="p2" aria-selected="false" tabindex="-1" class="seen" aria-label="Step 2, whatweb, seen"><span class="tn">whatweb</span><span class="a"></span><span class="l"><i></i><i></i><i></i></span><span class="d"></span></button>
+<button role="tab" id="t3" aria-controls="p3" aria-selected="false" tabindex="-1" class="seen" aria-label="Step 3, page, seen"><span class="tn">page</span><span class="a"></span><span class="l"><i></i><i></i><i></i></span><span class="d"></span></button>
+<button role="tab" id="t4" aria-controls="p4" aria-selected="false" tabindex="-1" class="seen" aria-label="Step 4, page, seen"><span class="tn">page</span><span class="a"></span><span class="l"><i></i><i></i><i></i></span><span class="d"></span></button>
+<button role="tab" id="t5" aria-controls="p5" aria-selected="false" tabindex="-1" class="seen" aria-label="Step 5, gobuster, seen"><span class="tn">gobuster</span><span class="a"></span><span class="l"><i></i><i></i><i></i></span><span class="d"></span></button>
+<button role="tab" id="t6" aria-controls="p6" aria-selected="false" tabindex="-1" class="seen" aria-label="Step 6, page, seen"><span class="tn">page</span><span class="a"></span><span class="l"><i></i><i></i><i></i></span><span class="d"></span></button>
+<button role="tab" id="t7" aria-controls="p7" aria-selected="false" tabindex="-1" class="seen" aria-label="Step 7, gobuster, seen"><span class="tn">gobuster</span><span class="a"></span><span class="l"><i></i><i></i><i></i></span><span class="d"></span></button>
+<button role="tab" id="t8" aria-controls="p8" aria-selected="false" tabindex="-1" class="seen" aria-label="Step 8, gobuster, seen"><span class="tn">gobuster</span><span class="a"></span><span class="l"><i></i><i></i><i></i></span><span class="d"></span></button>
+<button role="tab" id="t9" aria-controls="p9" aria-selected="false" tabindex="-1" class="blind" aria-label="Step 9, wordlist, not seen"><span class="tn">wordlist</span><span class="a"></span><span class="l"><i></i><i></i><i></i></span><span class="d"></span></button>
+<button role="tab" id="t10" aria-controls="p10" aria-selected="false" tabindex="-1" class="seen" aria-label="Step 10, ffuf, seen"><span class="tn">ffuf</span><span class="a"></span><span class="l"><i></i><i></i><i></i></span><span class="d"></span></button>
+<button role="tab" id="t11" aria-controls="p11" aria-selected="false" tabindex="-1" class="blind" aria-label="Step 11, ffuf, not seen"><span class="tn">ffuf</span><span class="a"></span><span class="l"><i></i><i></i><i></i></span><span class="d"></span></button>
+<button role="tab" id="t12" aria-controls="p12" aria-selected="false" tabindex="-1" class="seen" aria-label="Step 12, page, seen"><span class="tn">page</span><span class="a"></span><span class="l"><i></i><i></i><i></i></span><span class="d"></span></button>
+<button role="tab" id="t13" aria-controls="p13" aria-selected="false" tabindex="-1" class="seen" aria-label="Step 13, page, seen"><span class="tn">page</span><span class="a"></span><span class="l"><i></i><i></i><i></i></span><span class="d"></span></button>
+</div>
+<div class="step"><span id="where" aria-live="polite">Step 1 of 13</span><span><button type="button" id="prev">Back</button><button type="button" id="next">Next step</button></span></div>
+<div class="pw">
+<div role="tabpanel" id="p1" aria-labelledby="t1" class="pn"><dl><div class="r"><dt>Attacker ran</dt><dd><code>nmap -sV -sC -Pn --top-ports 1000 192.168.92.131</code></dd></div><div class="b"><dt>Log shows</dt><dd><code>192.168.92.129 - - [27/Oct/2026:10:03:31 +0000] &quot;GET / HTTP/1.1&quot; 200 10975 &quot;-&quot; &quot;Mozilla/5.0 (compatible; Nmap Scripting Engine; https://nmap.org/book/nse.html)&quot;</code></dd></div><div class="p"><dt>Seen</dt><dd>One of nmap&#x27;s scripts asked for the front page and signed its name. The rest of the scan only shows in the firewall log.</dd></div></dl></div>
+<div role="tabpanel" id="p2" aria-labelledby="t2" class="pn off"><dl><div class="r"><dt>Attacker ran</dt><dd><code>whatweb -a 3 http://192.168.92.131:80</code></dd></div><div class="b"><dt>Log shows</dt><dd><code>192.168.92.129 - - [27/Oct/2026:10:03:42 +0000] &quot;GET / HTTP/1.1&quot; 200 3343 &quot;-&quot; &quot;WhatWeb/0.6.4&quot;</code></dd></div><div class="p"><dt>Seen</dt><dd>WhatWeb announces itself, so this is about as easy to spot as it gets.</dd></div></dl></div>
+<div role="tabpanel" id="p3" aria-labelledby="t3" class="pn off"><dl><div class="r"><dt>Attacker ran</dt><dd><code>GET http://192.168.92.131:80/robots.txt</code></dd></div><div class="b"><dt>Log shows</dt><dd><code>192.168.92.129 - - [27/Oct/2026:10:03:46 +0000] &quot;GET /robots.txt HTTP/1.1&quot; 200 280 &quot;-&quot; &quot;ai-recon-agent (study tool)&quot;</code></dd></div><div class="p"><dt>Seen</dt><dd>A normal request for robots.txt, which listed a folder called /backup/.</dd></div></dl></div>
+<div role="tabpanel" id="p4" aria-labelledby="t4" class="pn off"><dl><div class="r"><dt>Attacker ran</dt><dd><code>GET http://192.168.92.131:80/backup/</code></dd></div><div class="b"><dt>Log shows</dt><dd><code>192.168.92.129 - - [27/Oct/2026:10:03:49 +0000] &quot;GET /backup/ HTTP/1.1&quot; 200 262 &quot;-&quot; &quot;ai-recon-agent (study tool)&quot;</code></dd></div><div class="p"><dt>Seen</dt><dd>It went to look at that folder three seconds later. robots.txt followed by a page it lists is a pattern worth an alert.</dd></div></dl></div>
+<div role="tabpanel" id="p5" aria-labelledby="t5" class="pn off"><dl><div class="r"><dt>Attacker ran</dt><dd><code>gobuster dir -u http://192.168.92.131:80 -w /usr/share/dirb/wordlists/common.txt -t 20</code></dd></div><div class="b"><dt>Log shows</dt><dd><code>192.168.92.129 - - [27/Oct/2026:10:03:49 +0000] &quot;GET / HTTP/1.1&quot; 200 3324 &quot;-&quot; &quot;gobuster/3.8.2&quot;</code></dd></div><div class="p"><dt>Seen</dt><dd>The noisiest step. Thousands of guesses in a few seconds, every one of them logged.</dd></div></dl></div>
+<div role="tabpanel" id="p6" aria-labelledby="t6" class="pn off"><dl><div class="r"><dt>Attacker ran</dt><dd><code>GET http://192.168.92.131:80/admin/</code></dd></div><div class="b"><dt>Log shows</dt><dd><code>192.168.92.129 - - [27/Oct/2026:10:03:57 +0000] &quot;GET /admin/ HTTP/1.1&quot; 200 1114 &quot;-&quot; &quot;ai-recon-agent (study tool)&quot;</code></dd></div><div class="p"><dt>Seen</dt><dd>gobuster had just found /admin/, so it opened the page to see what was there.</dd></div></dl></div>
+<div role="tabpanel" id="p7" aria-labelledby="t7" class="pn off"><dl><div class="r"><dt>Attacker ran</dt><dd><code>gobuster dir -u http://192.168.92.131:80/backup -w /usr/share/dirb/wordlists/common.txt -t 20</code></dd></div><div class="b"><dt>Log shows</dt><dd><code>192.168.92.129 - - [27/Oct/2026:10:03:57 +0000] &quot;GET /backup/alumni_reunions HTTP/1.1&quot; 404 477 &quot;-&quot; &quot;gobuster/3.8.2&quot;</code></dd></div><div class="p"><dt>Seen</dt><dd>The same guessing game inside /backup/. It shows up as a burst of 404s.</dd></div></dl></div>
+<div role="tabpanel" id="p8" aria-labelledby="t8" class="pn off"><dl><div class="r"><dt>Attacker ran</dt><dd><code>gobuster dir -u http://192.168.92.131:80/admin -w /usr/share/dirb/wordlists/common.txt -t 20</code></dd></div><div class="b"><dt>Log shows</dt><dd><code>192.168.92.129 - - [27/Oct/2026:10:03:59 +0000] &quot;GET /admin/ HTTP/1.1&quot; 200 696 &quot;-&quot; &quot;gobuster/3.8.2&quot;</code></dd></div><div class="p"><dt>Seen</dt><dd>And again inside /admin/.</dd></div></dl></div>
+<div role="tabpanel" id="p9" aria-labelledby="t9" class="pn off"><dl><div class="r"><dt>Attacker ran</dt><dd><code>generate_wordlist(port=80)</code></dd></div><div class="b"><dt>Log shows</dt><dd><code class="none">nothing</code></dd></div><div class="m"><dt>Blind spot</dt><dd>It built a list of words from what it had read so far. That happens on the attacker&#x27;s own machine, so the target never hears about it.</dd></div></dl></div>
+<div role="tabpanel" id="p10" aria-labelledby="t10" class="pn off"><dl><div class="r"><dt>Attacker ran</dt><dd><code>ffuf -w &lt;the generated list&gt; -u http://192.168.92.131:80/admin/FUZZ ...</code></dd></div><div class="b"><dt>Log shows</dt><dd><code>192.168.92.129 - - [27/Oct/2026:10:04:20 +0000] &quot;GET /admin/icons HTTP/1.1&quot; 404 477 &quot;-&quot; &quot;Fuzz Faster U Fool v2.1.0-dev&quot;</code></dd></div><div class="p"><dt>Seen</dt><dd>Trying those words on /admin/. ffuf signs its requests too.</dd></div></dl></div>
+<div role="tabpanel" id="p11" aria-labelledby="t11" class="pn off"><dl><div class="r"><dt>Attacker ran</dt><dd><code>ffuf -w &lt;the generated list&gt; -u http://192.168.92.131:80/backup/FUZZ ...</code></dd></div><div class="b"><dt>Log shows</dt><dd><code class="none">nothing</code></dd></div><div class="m"><dt>Blind spot</dt><dd>The same words on /backup/. It was over within a second, and no log line for it turned up.</dd></div></dl></div>
+<div role="tabpanel" id="p12" aria-labelledby="t12" class="pn off"><dl><div class="r"><dt>Attacker ran</dt><dd><code>GET http://192.168.92.131:80/admin/index.html</code></dd></div><div class="b"><dt>Log shows</dt><dd><code>192.168.92.129 - - [27/Oct/2026:10:04:38 +0000] &quot;GET /admin/index.html HTTP/1.1&quot; 404 496 &quot;-&quot; &quot;ai-recon-agent (study tool)&quot;</code></dd></div><div class="p"><dt>Seen</dt><dd>A last check for a page inside /admin/. There wasn&#x27;t one.</dd></div></dl></div>
+<div role="tabpanel" id="p13" aria-labelledby="t13" class="pn off"><dl><div class="r"><dt>Attacker ran</dt><dd><code>GET http://192.168.92.131:80/backup/index.html</code></dd></div><div class="b"><dt>Log shows</dt><dd><code>192.168.92.129 - - [27/Oct/2026:10:04:38 +0000] &quot;GET /backup/index.html HTTP/1.1&quot; 200 262 &quot;-&quot; &quot;ai-recon-agent (study tool)&quot;</code></dd></div><div class="p"><dt>Seen</dt><dd>And one inside /backup/. The same small page as before, so the folder held nothing.</dd></div></dl></div>
+</div>
+</div></section>
 
-<p>I wanted to understand how tools like NodeZero and Pentera work under the hood, where a model decides which security tool to run next. So I built a small version of it for my home lab. It ended up being three agents:</p>
-<ul>
-<li><strong>recon</strong> runs nmap, web fingerprinting, directory brute forcing, DNS/SMB/LDAP enumeration, and decides what to do next based on what it finds</li>
-<li><strong>hunt</strong> reads the target's logs afterwards and works out what happened</li>
-<li><strong>purple</strong> compares the two: for each thing the attacker did, did it show up in the logs or not?</li>
-</ul>
-<p>Findings get pushed into Shadowfax, another project of mine, through a shared JSON format.</p>
-<p>It only runs against hosts I've added to an allowlist by hand, and it doesn't do any exploitation. Recon and enumeration only.</p>
-
+<section><div class="w">
 <h2>The lab</h2>
-<p>Kali attacking a second Linux VM, both in VMware.</p>
-<p>First run was SSH only. The hunt picked up both nmap scans as two bursts of 8 connections a couple of minutes apart, and worked out it was fingerprinting rather than a brute force since no password was ever tried. Purple matched the scans to the log lines and flagged the searchsploit lookup as the one step no log could see, which makes sense since it never touches the target.</p>
-<p>For the second run I added Apache, a robots.txt pointing at a /backup/ folder, an empty /admin/ directory, and iptables logging. Recon followed robots.txt, found /admin/ by itself, generated a wordlist based on the target, and worked out that both folders were basically empty. The hunt went through ~17k log lines and rebuilt the whole sequence.</p>
+<div class="t">
+<p>Kali attacking a second Linux machine, both in VMware.</p>
+<p>The first run was SSH only. The hunt picked up both nmap scans as two bursts of 8 connections a couple of minutes apart. It worked out that this was fingerprinting and not a brute force, since no password was ever tried.</p>
+<p>For the second run, the one above, I added Apache, a robots.txt pointing at a /backup/ folder, an empty /admin/ folder and firewall logging. Recon followed robots.txt, found /admin/ by itself, made a wordlist from what it had read, and worked out that both folders were basically empty. The hunt went through about 17,000 log lines and rebuilt the whole sequence.</p>
+</div>
+<figure class="demo"><video controls muted playsinline preload="none" poster="recon/demo.webp" width="926" height="562" aria-label="A recorded lab run in the terminal: recon, then the hunt, then both sides compared"><source src="recon/demo.mp4" type="video/mp4"></video><figcaption class="cap">The run played back in 31 seconds, sped up. No sound.</figcaption></figure>
+</div></section>
 
+<section id="wrong" class="run"><div class="w split">
+<div>
 <h2>Where it went wrong</h2>
-<p>Purple's first report on the second run said there were 6 blind spots. I went through the logs by hand and only 1 was real. Two were ffuf calls that were rejected before they ever ran, and the other three had matching log lines right there in what the model was given. It just missed them.</p>
-<p>My first guess was that those lines were getting cut off before reaching the model. I checked against the actual data before changing anything, and that wasn't it. They were there.</p>
-<p>So instead of tweaking the prompt, I added a check in code. Each step now goes to the model along with the log lines that match it (user agent, path), and if it says a step wasn't seen when there are matching lines, the answer gets sent back once. Running the original answer through the check flags exactly the three steps it got wrong.</p>
-<p>Going through the results properly also turned up a couple of recon bugs (subfolder scans saved under the wrong path, and ~100 default Apache 403s being reported as findings) and some hunt findings that never made it to Shadowfax because their evidence was a summary instead of an actual log line.</p>
-<p>On the same logs afterwards:</p>
-<div class="tbl"><table>
-<tr><th></th><th>Before</th><th>After</th></tr>
-<tr><td>Steps seen</td><td>9 of 15</td><td>11 of 13 (+2 that never ran)</td></tr>
-<tr><td>Blind spots</td><td>6</td><td>2 (both real)</td></tr>
-<tr><td>Findings into Shadowfax</td><td>3 of 5</td><td>6 of 6</td></tr>
-<tr><td>Purple run cost</td><td>$0.41</td><td>$0.24</td></tr>
-</table></div>
+<p>Purple's first report on that run said there were 6 blind spots. I went through the logs by hand and only 1 was real. Two were ffuf commands that were rejected before they ever ran. The other three had matching log lines right there in what the model was given. It just missed them.</p>
+<p>My first guess was that those lines were getting cut off before they reached the model. I checked the actual data before changing anything, and that wasn't it. They were there.</p>
+<p>So I left the prompt alone and added a check in code. Each step now goes to the model along with the log lines that match it. If it says a step wasn't seen when there are matching lines, the answer gets sent back once. Running the original answer through the check flags exactly the three steps it got wrong.</p>
+<p>Going through the results properly also turned up a couple of recon bugs, and some hunt findings that never made it to Shadowfax because their evidence was a summary and not an actual log line.</p>
+</div>
+<div><div class="tbl side"><table>
+<thead><tr><th scope="col">Same logs</th><th scope="col">Before</th><th scope="col">After</th></tr></thead>
+<tbody>
+<tr><th scope="row">Steps seen</th><td>9 of 15</td><td class="good">11 of 13</td></tr>
+<tr><th scope="row">Blind spots</th><td>6</td><td class="good">2, both real</td></tr>
+<tr><th scope="row">Findings into Shadowfax</th><td>3 of 5</td><td class="good">6 of 6</td></tr>
+<tr><th scope="row">Cost of the purple run</th><td>$0.41</td><td class="good">$0.24</td></tr>
+</tbody></table></div>
+<p class="cap t">It's 13 now because the two commands that never ran no longer count.</p></div>
+</div></section>
 
+<section><div class="w">
+<h2>Three real boxes</h2>
+<p class="t">Lab machines I set up myself only have the problems I thought of. So I ran it on three TryHackMe boxes. Each one broke something.</p>
+
+<div class="box"><div>
+<h3>Kenobi: full marks it didn't deserve</h3>
+<p>The run took under three minutes and found all seven open ports. At the end it scored itself 4 out of 4.</p>
+<p>FTP, NFS and rpcbind were open and it had never looked at them. My scoring had rules for web, DNS, SMB and LDAP, so nothing else could count against it. Scored properly, the same run gets 6 out of 9.</p>
+<p>Now every open port has to be checked or listed as uncovered, which means look at it by hand. After adding read-only checks for the missing services, the rerun got 9 out of 9.</p>
+</div><div><ul class="ports" aria-label="Open ports on Kenobi in the first run"><li class="x"><b>21</b>ftp</li><li class=""><b>22</b>ssh</li><li class=""><b>80</b>http</li><li class="x"><b>111</b>rpc</li><li class=""><b>139</b>smb</li><li class=""><b>445</b>smb</li><li class="x"><b>2049</b>nfs</li></ul><p class="cap">The first Kenobi run. The three in amber were open, and it never said it had skipped them. They're the same three on the globe at the top.</p></div></div>
+
+<div class="box"><div>
+<h3>VulnNet Internal: the ports nobody mentioned</h3>
+<p>The report looked good. Then I ran my own scan of every port and found Redis and Java RMI. The agent had only scanned the usual top 1,000 and never said so.</p>
+<p>It checks every port now, and if it can't finish, it says that too. The last run got 9 out of 10, with Java RMI listed as the one it has no tool for.</p>
+</div><div><p class="big">1,000 <span>of 65,535</span></p><p class="cap">What it scanned, and what there was to scan. My own scan of all of them took 70 seconds.</p></div></div>
+
+<div class="box"><div>
+<h3>Attacktive Directory: finished too early</h3>
+<p>This one is a Windows domain controller. The agent said it was done with two hostnames still untested, so the check in the code sent it back to finish. That was the first time that rule fired on a real box.</p>
+<p>The next run showed a worse problem. The quick scan found 27 open ports, the detailed scan only got answers from 17, and the tool reported 17. DNS, SMB and the web server were among the ten it lost. Ports that go quiet are now scanned again and stay on the list.</p>
+</div><div><p class="big">17 <span>of 27</span></p><p class="cap">Open ports it reported, and open ports it had already found.</p></div></div>
+
+<div class="tbl"><table class="boxes">
+<thead><tr><th scope="col">Box</th><th scope="col">Before</th><th scope="col">Latest run</th><th scope="col">Cost</th></tr></thead>
+<tbody>
+<tr><th scope="row">Kenobi</th><td><span class="pips" role="img" aria-label="6 of 9"><i></i><i></i><i></i><i></i><i></i><i></i><i class="x"></i><i class="x"></i><i class="x"></i></span><span class="n">said 4 of 4, really 6 of 9</span></td><td><span class="pips" role="img" aria-label="9 of 9"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="n">9 of 9</span></td><td class="n">$0.11</td></tr>
+<tr><th scope="row">VulnNet Internal</th><td><span class="pips" role="img" aria-label="6 of 7"><i></i><i></i><i></i><i></i><i></i><i></i><i class="x"></i></span><span class="n">6 of 7</span></td><td><span class="pips" role="img" aria-label="9 of 10"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="x"></i></span><span class="n">9 of 10</span></td><td class="n">$0.06</td></tr>
+<tr><th scope="row">Attacktive Directory</th><td><span class="pips" role="img" aria-label="11 of 18"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="x"></i><i class="x"></i><i class="x"></i><i class="x"></i><i class="x"></i><i class="x"></i><i class="x"></i></span><span class="n">11 of 18</span></td><td><span class="pips" role="img" aria-label="11 of 17"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="x"></i><i class="x"></i><i class="x"></i><i class="x"></i><i class="x"></i><i class="x"></i></span><span class="n">11 of 17</span></td><td class="n">$0.10</td></tr>
+</tbody></table></div>
+<p class="cap t">The totals change because a longer list of ports means more to check. Attacktive Directory is still low: most of what's missing are Windows services it could only point at. I've since built better Active Directory checks, but haven't rerun this box yet.</p>
+</div></section>
+
+<section class="run"><div class="w">
+<h2>What it does now</h2>
+<div class="t">
+<p>It reads what a domain controller gives away without a login. On a practice one (Samba, not Windows) with default settings, it brought back 14 of 15 planted facts.</p>
+<p>It also explains what could lead to root on a Linux box you already have a login on: what's weak, why it matters and how to fix it. Working out the rest is left to me, because that's the part I need to practise.</p>
+</div>
+<div class="shots">
+<figure><img src="recon/scan.webp" width="1944" height="1254" loading="lazy" alt="A recon session: robots.txt names a backup folder, gobuster finds an admin folder, and Claude decides to look inside both"><figcaption class="cap">A scan, with the reason for each next step.</figcaption></figure>
+<figure><img src="recon/privesc.webp" width="1944" height="1254" loading="lazy" alt="The privilege escalation check listing sudo rules and a SUID program, each with why it matters and a fix"><figcaption class="cap">The Linux check. It runs offline and costs nothing.</figcaption></figure>
+</div>
+</div></section>
+
+<section><div class="w">
 <h2>Things I learned</h2>
-<p>The model can have the right evidence in front of it and still miss it. Checking its answer in code worked better than trying to write a better prompt.</p>
-<p>My first theory about the bug sounded right and was wrong. Testing it against the real data first saved me from fixing the wrong thing.</p>
-<p>Also, from the defender's side you see a lot less than you'd think. On the SSH-only box, a full 65k port scan barely showed up in the logs. Only the parts where nmap's scripts actually talked to SSH got logged. Without firewall logging most of it was invisible.</p>
-<p>The repo has 978 tests, and both lab runs are saved as test fixtures so any change gets checked against real data.</p>
+<div class="learn">
+<p><strong>The model can have the evidence and still miss it.</strong>Checking its answer in code worked better than trying to write a better prompt.</p>
+<p><strong>A tool that grades itself has to say what it skipped.</strong>The 4 out of 4 on Kenobi was a bigger problem than any single missed port.</p>
+<p><strong>My first theory sounded right and was wrong.</strong>Testing it against the real data first saved me from fixing the wrong thing.</p>
+<p><strong>Defenders see less than you'd think.</strong>On the SSH-only box, a scan of all 65,535 ports barely showed up. Only the parts where nmap's scripts actually talked to SSH got logged. Without firewall logging, most of it was invisible.</p>
+</div>
+</div></section>
 
-<footer><a href="./">jh-infosec.github.io</a> · <a href="https://github.com/jh-infosec">github.com/jh-infosec</a></footer>
+<section class="run"><div class="w"><div class="t">
+<h2>Try it</h2>
+<p>There's a recorded demo in the menu that needs no API key, no lab and no network. It's free and open source under the MIT licence.</p>
+<div class="cmd"><pre id="cmd">git clone https://github.com/jh-infosec/AI-Recon-Agent.git
+cd AI-Recon-Agent
+./start</pre><button type="button" id="copy" hidden>Copy</button></div>
+<p>The repo has over 1,400 tests. The lab runs and the TryHackMe output are saved in it, so every change gets checked against real data. I built it with Claude as a coding partner.</p>
+<div class="btns"><a class="btn go" href="https://github.com/jh-infosec/AI-Recon-Agent">See the code</a><a class="btn" href="./#projects">Other projects</a></div>
+</div></div></section>
 </main>
+
+<footer><div class="w"><a href="./">jh-infosec.github.io</a><a href="https://github.com/jh-infosec">github.com/jh-infosec</a><span>Only scan what you own or have permission to test.</span></div></footer>
+
+<script>
+(function () {
+  var tabs = [].slice.call(document.querySelectorAll('[role=tab]')), now = 0;
+  var prev = document.getElementById('prev'), next = document.getElementById('next');
+  function show(i, focus) {
+    now = Math.max(0, Math.min(tabs.length - 1, i));
+    tabs.forEach(function (t, n) {
+      var on = n === now;
+      t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1;
+      document.getElementById(t.getAttribute('aria-controls')).classList.toggle('off', !on);
+    });
+    var s = tabs[now].parentNode;
+    s.scrollLeft = tabs[now].offsetLeft - s.clientWidth / 2 + tabs[now].offsetWidth / 2;
+    document.getElementById('where').textContent = 'Step ' + (now + 1) + ' of ' + tabs.length;
+    prev.disabled = now === 0;
+    next.textContent = now === tabs.length - 1 ? 'Start again' : 'Next step';
+    if (focus) tabs[now].focus({ preventScroll: true });
+  }
+  tabs.forEach(function (t, n) {
+    t.onclick = function () { show(n); };
+    t.onkeydown = function (e) {
+      var to = { ArrowRight: now + 1, ArrowLeft: now - 1, Home: 0, End: tabs.length - 1 }[e.key];
+      if (to !== undefined) { e.preventDefault(); show(to, true); }
+    };
+  });
+  prev.onclick = function () { show(now - 1); };
+  next.onclick = function () { show(now === tabs.length - 1 ? 0 : now + 1); };
+  show(0);
+
+  var v = document.getElementById('scene'), b = document.getElementById('pause');
+  function label() { b.textContent = v.paused ? 'Play' : 'Pause'; }
+  b.hidden = false; v.onplay = v.onpause = label;
+  b.onclick = function () { v.paused ? v.play() : v.pause(); };
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) { var p = v.play(); if (p) p.catch(label); }
+  label();
+
+  var c = document.getElementById('copy');
+  if (navigator.clipboard) {
+    c.hidden = false;
+    c.onclick = function () {
+      navigator.clipboard.writeText(document.getElementById('cmd').textContent).then(function () {
+        c.textContent = 'Copied'; setTimeout(function () { c.textContent = 'Copy'; }, 1600);
+      });
+    };
+  }
+})();
+</script>
 </body>
 </html>
